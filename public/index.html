@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FlowPark — Smart Parking Dashboard</title>
+  <meta name="description" content="Real-time multi-floor parking occupancy, ticketing and simulation." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="bg-glow" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <a class="brand" href="#">
+      <span class="brand-mark">FP</span>
+      <span class="brand-text">Flow<strong>Park</strong><small>Smart parking, in real time</small></span>
+    </a>
+    <div class="topbar-actions">
+      <span id="live-indicator" class="live-indicator"><span class="dot"></span> Connecting…</span>
+      <button id="theme-toggle" class="icon-btn" type="button" aria-label="Toggle dark / light mode">◐</button>
+      <span id="user-chip" class="user-chip hidden"></span>
+      <button id="auth-btn" class="btn btn-primary" type="button">Sign in</button>
+      <button id="logout-btn" class="btn btn-ghost hidden" type="button">Sign out</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- KPI row -->
+    <section class="kpi-grid" aria-label="Key metrics">
+      <article class="card kpi">
+        <span class="kpi-label">Total capacity</span>
+        <span class="kpi-value" id="total-capacity">—</span>
+        <span class="kpi-sub" id="capacity-sub">3 floors</span>
+      </article>
+      <article class="card kpi accent-green">
+        <span class="kpi-label">Available spaces</span>
+        <span class="kpi-value" id="available-spaces">—</span>
+        <span class="kpi-sub">ready to allocate</span>
+      </article>
+      <article class="card kpi accent-amber">
+        <span class="kpi-label">Occupancy</span>
+        <span class="kpi-value" id="critical-status">—</span>
+        <span class="kpi-sub" id="occupied-sub">— vehicles parked</span>
+      </article>
+      <article class="card kpi accent-violet">
+        <span class="kpi-label">Revenue today</span>
+        <span class="kpi-value" id="revenue-today">—</span>
+        <span class="kpi-sub" id="entries-sub">— entries today</span>
+      </article>
+    </section>
+
+    <div class="content-grid">
+      <div class="main-column">
+        <!-- Floors -->
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <h2>Floor occupancy</h2>
+              <p>Live availability per floor. Allocation fills the lowest floor first.</p>
+            </div>
+            <span class="badge" id="pricing-badge">₹40/hr · 15 min grace</span>
+          </div>
+          <div id="floors" class="floors">
+            <div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>
+          </div>
+        </section>
+
+        <!-- Slot explorer -->
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <h2>Slot explorer</h2>
+              <p>Search and filter every slot across all floors.</p>
+            </div>
+          </div>
+          <div class="filters">
+            <input id="slot-search" type="search" placeholder="Search slot, plate or ticket… (e.g. F1-07)" aria-label="Search slots" />
+            <select id="floor-filter" aria-label="Filter by floor">
+              <option value="">All floors</option>
+              <option value="1">Floor 1</option>
+              <option value="2">Floor 2</option>
+              <option value="3">Floor 3</option>
+            </select>
+            <select id="status-filter" aria-label="Filter by status">
+              <option value="">All statuses</option>
+              <option value="available">Available</option>
+              <option value="occupied">Occupied</option>
+            </select>
+            <select id="type-filter" aria-label="Filter by slot type">
+              <option value="">All types</option>
+              <option value="standard">Standard</option>
+              <option value="ev">EV charging</option>
+              <option value="accessible">Accessible</option>
+            </select>
+          </div>
+          <div class="legend">
+            <span><i class="swatch available"></i>Available</span>
+            <span><i class="swatch occupied"></i>Occupied</span>
+            <span><i class="swatch ev"></i>EV</span>
+            <span><i class="swatch accessible"></i>Accessible</span>
+          </div>
+          <div id="slot-grid" class="slot-grid" aria-live="polite"></div>
+          <p id="slot-empty" class="empty hidden">No slots match your filters.</p>
+        </section>
+
+        <!-- Active tickets -->
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <h2>Active tickets</h2>
+              <p>Vehicles currently parked, newest first.</p>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Ticket</th><th>Plate</th><th>Slot</th><th>Type</th><th>Entry</th><th>Duration</th><th></th></tr></thead>
+              <tbody id="tickets-body"><tr><td colspan="7" class="empty">Loading…</td></tr></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <aside class="side-column">
+        <!-- Operations -->
+        <section class="card">
+          <div class="card-head"><div><h2>Gate operations</h2><p>Sign in as an operator to issue and close tickets.</p></div></div>
+          <form id="entry-form" class="form">
+            <label>Vehicle number plate
+              <input id="entry-plate" type="text" placeholder="e.g. TS09AB1234" autocomplete="off" required />
+            </label>
+            <label>Vehicle type
+              <select id="entry-type">
+                <option value="car">Car</option>
+                <option value="motorcycle">Motorcycle</option>
+                <option value="ev">EV (charging bay)</option>
+                <option value="accessible">Accessible</option>
+              </select>
+            </label>
+            <button class="btn btn-primary btn-block" type="submit">Issue ticket &amp; allocate slot</button>
+          </form>
+          <div class="divider"><span>exit</span></div>
+          <form id="exit-form" class="form">
+            <label>Ticket ID or plate
+              <input id="exit-ref" type="text" placeholder="e.g. FP-00001 or TS09AB1234" autocomplete="off" required />
+            </label>
+            <button class="btn btn-danger btn-block" type="submit">Close ticket &amp; calculate fee</button>
+          </form>
+          <div id="ticket-display" class="ticket-display" aria-live="polite"></div>
+        </section>
+
+        <!-- Original hardware simulation -->
+        <section class="card simulation-panel">
+          <div class="card-head"><div><h2>Hardware Simulation Center</h2><p>Simulate QR entry and per-floor exits, as in the original project.</p></div></div>
+          <button id="entry-btn" class="btn btn-success btn-block" type="button">Simulate QR Scan (Car Entry)</button>
+          <div class="exit-row">
+            <button id="exit-f1-btn" class="btn btn-danger" type="button">Exit Floor 1</button>
+            <button id="exit-f2-btn" class="btn btn-danger" type="button">Exit Floor 2</button>
+            <button id="exit-f3-btn" class="btn btn-danger" type="button">Exit Floor 3</button>
+          </div>
+        </section>
+
+        <!-- Activity -->
+        <section class="card">
+          <div class="card-head"><div><h2>Live activity</h2><p>Latest entries and exits.</p></div></div>
+          <ul id="activity-list" class="activity-list"><li class="empty">Waiting for activity…</li></ul>
+        </section>
+      </aside>
+    </div>
+
+    <footer class="footer">FlowPark v2 · Real-time occupancy via Socket.IO · Data persists across restarts</footer>
+  </main>
+
+  <!-- Auth modal -->
+  <div id="auth-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="auth-title">
+    <div class="modal card">
+      <button id="auth-close" class="icon-btn modal-close" type="button" aria-label="Close">✕</button>
+      <h2 id="auth-title">Operator sign in</h2>
+      <p class="muted">The first account created becomes the admin. Later accounts are operators.</p>
+      <div class="auth-tabs">
+        <button id="tab-login" class="auth-tab active" type="button">Sign in</button>
+        <button id="tab-register" class="auth-tab" type="button">Create account</button>
+      </div>
+      <form id="auth-form" class="form">
+        <label id="name-field" class="hidden">Name
+          <input id="auth-name" type="text" autocomplete="name" placeholder="Your name" />
+        </label>
+        <label>Email
+          <input id="auth-email" type="email" autocomplete="email" placeholder="you@example.com" required />
+        </label>
+        <label>Password
+          <input id="auth-password" type="password" autocomplete="current-password" placeholder="Minimum 8 characters" required />
+        </label>
+        <button id="auth-submit" class="btn btn-primary btn-block" type="submit">Sign in</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
